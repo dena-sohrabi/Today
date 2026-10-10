@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='starlight-dmg-') as temp:
         'Starlight\n\nDrag Starlight.app onto Applications to install.\n'
         'This local build is ad-hoc signed, not Apple-notarized.\n'
         'macOS may require approval in System Settings > Privacy & Security.\n\n'
-        'Notes stay as Markdown in ~/Library/Application Support/Starlight/Notes (or the existing Orchid/Notes folder).\n'
+        'Notes stay as Markdown in ~/Library/Application Support/Starlight/Notes.\n'
         'Installing the app does not replace or remove notes.\n\n'
         'Command-K: find or create a note. Command-T: today.\n'
         'Type /time then Space or Return to insert the current local time.\n', encoding='utf-8')

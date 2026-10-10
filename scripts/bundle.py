@@ -20,7 +20,7 @@ contents = app / 'Contents'
 resources = contents / 'Resources'
 resources.mkdir(exist_ok=True)
 # Ship the local task bridge with the app as well as the development checkout.
-shutil.copy2(root / 'scripts' / 'orchid_tasks.py', resources / 'orchid_tasks.py')
+shutil.copy2(root / 'scripts' / 'starlight_tasks.py', resources / 'starlight_tasks.py')
 shutil.copy2(bin_dir / 'Starlight', contents / 'MacOS' / 'Starlight')
 for bundle in bin_dir.glob('*.bundle'):
     shutil.copytree(bundle, resources / bundle.name, dirs_exist_ok=True)

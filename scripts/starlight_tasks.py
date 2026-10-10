@@ -4,7 +4,7 @@
 Use add for commitments; use complete only after independently verifying work.
 Match NFC/casefold/trimmed titles; preserve the original Markdown wording.
 The vault must already exist. Symlinks (including vault ancestors) are refused.
-The persistent .orchid.lock serializes reads/writes with cooperating Orchid
+The persistent .starlight.lock serializes reads/writes with cooperating Starlight
 processes; inode/byte checks cannot eliminate arbitrary external-editor races.
 """
 import argparse
@@ -103,7 +103,7 @@ class Vault:
         self.root = self.owned(os.open('/', DIR_FLAGS))
         for part in Path(os.path.abspath(path.expanduser())).parts[1:]:
             self.root = self.owned(os.open(part, DIR_FLAGS, dir_fd=self.root))
-        self.lock = self.owned(os.open('.orchid.lock', os.O_RDWR | os.O_CREAT | FILE_FLAGS,
+        self.lock = self.owned(os.open('.starlight.lock', os.O_RDWR | os.O_CREAT | FILE_FLAGS,
                                        0o600, dir_fd=self.root))
         if not stat.S_ISREG(os.fstat(self.lock).st_mode):
             raise TaskError('Lock must be a regular file')
@@ -157,7 +157,7 @@ class Vault:
     def write(self, path, data):
         parent = self.parent(path)
         name = Path(path).name
-        temporary = '.orchid-task-' + uuid.uuid4().hex
+        temporary = '.starlight-task-' + uuid.uuid4().hex
         previous = self.snapshots.get(path)
         mode = stat.S_IMODE(previous[1].st_mode) if previous else 0o600
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | FILE_FLAGS,
@@ -223,7 +223,7 @@ def run(vault, command, text=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--vault', type=Path, default=Path.home() / 'Library/Application Support/Orchid/Notes')
+    parser.add_argument('--vault', type=Path, default=Path.home() / 'Library/Application Support/Starlight/Notes')
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('list').add_argument('--json', action='store_true', help='JSON (also the default)')
     for command in ('add', 'complete'):

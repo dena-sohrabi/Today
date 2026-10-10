@@ -42,12 +42,8 @@ final class WorkspaceModel: ObservableObject {
         if let override = ProcessInfo.processInfo.environment["STARLIGHT_NOTES_DIR"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let current = support.appendingPathComponent("Starlight/Notes", isDirectory: true)
-        // Notes written under the app's former name stay where agents expect them.
-        let legacy = support.appendingPathComponent("Orchid/Notes", isDirectory: true)
-        let fm = FileManager.default
-        return !fm.fileExists(atPath: current.path) && fm.fileExists(atPath: legacy.path) ? legacy : current
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Starlight/Notes", isDirectory: true)
     }
 
     /// Each binding captures its document ID. Delayed updates from an old native

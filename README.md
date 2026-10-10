@@ -18,7 +18,7 @@ A small native Mac notebook inspired by Antinote. A translucent window, a Markdo
 
 ## Your files
 
-Default location (outside iCloud's Desktop and Documents folders). The app was previously named Orchid: if `~/Library/Application Support/Orchid/Notes` exists and the Starlight folder does not, Starlight keeps using the Orchid folder, so existing notes and the agent task bridge (`scripts/orchid_tasks.py`, `.orchid.lock`) keep working unchanged.
+Default location (outside iCloud's Desktop and Documents folders). Agents read and update tasks through the local bridge `scripts/starlight_tasks.py`, which shares the `.starlight.lock` file with the app.
 
 ```text
 ~/Library/Application Support/Starlight/Notes/

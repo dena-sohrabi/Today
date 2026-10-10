@@ -13,11 +13,11 @@ import time
 import unittest
 from unittest import mock
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'orchid_tasks.py'
+SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'starlight_tasks.py'
 
 
 def bridge_module():
-    spec = importlib.util.spec_from_file_location('orchid_tasks', SCRIPT)
+    spec = importlib.util.spec_from_file_location('starlight_tasks', SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -205,7 +205,7 @@ class TaskCLI(unittest.TestCase):
                 expected = b'- [ ] outside\n' if change == 'symlink' else (b'- [ ] original\n' if change == 'inode' else b'external writer wins\n')
                 self.assertEqual(note.read_bytes(), expected)
                 self.assertEqual(outside.read_bytes(), b'- [ ] outside\n')
-                self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ['.orchid.lock', 'task.md'])
+                self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ['.starlight.lock', 'task.md'])
 
     def test_replace_is_atomic_and_does_not_modify_hardlink_target(self):
         note = self.vault / 'task.md'
@@ -219,10 +219,10 @@ class TaskCLI(unittest.TestCase):
         self.assertEqual(outside.read_text(), '- [ ] atomic\n')
         self.assertEqual(note.read_text(), '- [x] atomic\n')
         self.assertEqual(note.stat().st_mode & 0o777, 0o640)
-        self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ['.orchid.lock', 'task.md'])
+        self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ['.starlight.lock', 'task.md'])
 
     def test_lock_blocks_reads_and_writes_and_remains_persistent(self):
-        lock = self.vault / '.orchid.lock'
+        lock = self.vault / '.starlight.lock'
         with lock.open('w') as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             inode = lock.stat().st_ino
@@ -259,9 +259,9 @@ class TaskCLI(unittest.TestCase):
         note.write_text('- [ ] secret\n')
         for target, link in [(note, self.vault / 'linked.md'),
                              (outside, self.vault / 'Daily'),
-                             (note, self.vault / '.orchid.lock')]:
+                             (note, self.vault / '.starlight.lock')]:
             with self.subTest(link=link.name):
-                if link.name == '.orchid.lock' and link.exists():
+                if link.name == '.starlight.lock' and link.exists():
                     link.unlink()
                 link.symlink_to(target)
                 self.assertEqual(self.run_cli('complete', 'secret', code=2)['status'], 'error')

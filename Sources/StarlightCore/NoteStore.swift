@@ -139,7 +139,7 @@ public final class NoteStore {
     // Keep this sidecar in place: unlinking it could split writers across locks.
     // Advisory locking coordinates Starlight writers, not arbitrary external apps.
     private func withWriterLock<T>(_ body: () throws -> T) throws -> T {
-        let fd = open(directory.appendingPathComponent(".orchid.lock").path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let fd = open(directory.appendingPathComponent(".starlight.lock").path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
         defer { close(fd) }
         while flock(fd, LOCK_EX) != 0 {

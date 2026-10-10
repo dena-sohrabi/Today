@@ -60,7 +60,7 @@ final class NoteStoreTests: XCTestCase {
         let store = try NoteStore(directory: directory)
         let note = try store.create(title: "Shared")
         try store.save("Original", for: note)
-        let lock = open(directory.appendingPathComponent(".orchid.lock").path, O_RDWR | O_CREAT, 0o600)
+        let lock = open(directory.appendingPathComponent(".starlight.lock").path, O_RDWR | O_CREAT, 0o600)
         XCTAssertGreaterThanOrEqual(lock, 0)
         guard lock >= 0 else { return }
         defer { flock(lock, LOCK_UN); close(lock) }
