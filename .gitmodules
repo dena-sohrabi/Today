@@ -1,0 +1,3 @@
+[submodule "Vendor/swift-markdown-engine"]
+	path = Vendor/swift-markdown-engine
+	url = https://github.com/nodes-app/swift-markdown-engine
