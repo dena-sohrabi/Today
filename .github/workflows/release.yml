@@ -1,0 +1,167 @@
+# Publishes a Starlight release when a version tag is pushed:
+#   git tag -a v0.2.0 -m "What changed, shown in the update dialog" && git push origin v0.2.0
+#
+# The release gets Starlight.dmg (first installs), Starlight-<version>.zip (the
+# Sparkle update) and appcast.xml. Installed apps read
+#   https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml
+#
+# Secrets:
+#   SPARKLE_PRIVATE_KEY          required. Export with
+#                                generate_keys --account starlight -x <file>
+#   APPLE_CERTIFICATE_P12        optional, base64 of a Developer ID Application .p12
+#   APPLE_CERTIFICATE_PASSWORD   password for that .p12
+#   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID
+#                                notarization (app-specific password)
+# Without the Apple secrets the release is ad-hoc signed and not notarized.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  SPARKLE_VERSION: '2.10.1'
+  SPARKLE_SHA256: '1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27'
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0  # the build number is the commit count
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Version
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v1.2.3, got $TAG"; exit 1
+          fi
+          {
+            echo "STARLIGHT_VERSION=$version"
+            echo "STARLIGHT_BUILD=$(git rev-list --count HEAD)"
+            echo "STARLIGHT_FEED_URL=https://github.com/$REPO/releases/latest/download/appcast.xml"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        run: python3 scripts/test.py
+
+      - name: Import Developer ID certificate
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE_P12" ]; then
+            echo "::warning::No Developer ID certificate; this release is ad-hoc signed and not notarized."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -nE 's/.*"(Developer ID Application: .*)"/\1/p' | head -1)"
+          if [ -z "$identity" ]; then echo "::error::No Developer ID Application identity in the certificate"; exit 1; fi
+          echo "STARLIGHT_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build app
+        run: python3 scripts/bundle.py
+
+      - name: Notarize app
+        if: env.STARLIGHT_SIGN_IDENTITY != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          ditto -c -k --keepParent dist/Starlight.app "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --wait \
+            --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          xcrun stapler staple dist/Starlight.app
+
+      - name: Package update and DMG
+        run: |
+          ditto -c -k --keepParent dist/Starlight.app "dist/Starlight-$STARLIGHT_VERSION.zip"
+          python3 scripts/dmg.py
+
+      - name: Sign and notarize DMG
+        if: env.STARLIGHT_SIGN_IDENTITY != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          codesign --force --timestamp --sign "$STARLIGHT_SIGN_IDENTITY" dist/Starlight.dmg
+          xcrun notarytool submit dist/Starlight.dmg --wait \
+            --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          xcrun stapler staple dist/Starlight.dmg
+          # Signing and stapling changed the DMG; refresh its checksum.
+          (cd dist && shasum -a 256 Starlight.dmg > Starlight.dmg.sha256)
+
+      - name: Sparkle tools
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sparkle.tar.xz" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/sparkle"
+          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+
+      - name: Appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then echo "::error::SPARKLE_PRIVATE_KEY secret is missing"; exit 1; fi
+          zip="dist/Starlight-$STARLIGHT_VERSION.zip"
+          signature="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file - "$zip")"
+          # Carry earlier releases forward; the first release has no appcast yet.
+          gh release download --repo "$REPO" --pattern appcast.xml --output "$RUNNER_TEMP/previous.xml" \
+            || echo "No previous appcast"
+          # checkout can turn an annotated tag into a lightweight one; refetch it for its message.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$TAG" > "$RUNNER_TEMP/notes.md"
+          python3 scripts/appcast.py \
+            --version "$STARLIGHT_VERSION" --build "$STARLIGHT_BUILD" \
+            --url "https://github.com/$REPO/releases/download/$TAG/Starlight-$STARLIGHT_VERSION.zip" \
+            --signature "$signature" \
+            --release-page "https://github.com/$REPO/releases/tag/$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --existing "$RUNNER_TEMP/previous.xml" \
+            --output dist/appcast.xml
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          [ -s "$notes" ] || echo "Starlight $STARLIGHT_VERSION" > "$notes"
+          gh release create "$TAG" --verify-tag --title "Starlight $STARLIGHT_VERSION" --notes-file "$notes" \
+            dist/Starlight.dmg dist/Starlight.dmg.sha256 "dist/Starlight-$STARLIGHT_VERSION.zip" dist/appcast.xml
+
+      - name: Clean up keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true

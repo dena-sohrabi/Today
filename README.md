@@ -41,7 +41,23 @@ python3 scripts/bundle.py
 open dist/Starlight.app
 ```
 
-`bundle.py` creates an ad-hoc signed development app. It does not install it or claim Apple notarization. Copy `dist/Starlight.app` to your Applications folder if desired.
+`bundle.py` creates an ad-hoc signed development app with [Sparkle](https://sparkle-project.org) embedded. It does not install it or claim Apple notarization. Copy `dist/Starlight.app` to your Applications folder if desired. Local builds have no update feed, so they never check for updates.
+
+## Releasing updates
+
+Releases are built by `.github/workflows/release.yml` when a version tag is pushed. The tag message becomes the release notes shown in the update dialog:
+
+```sh
+git tag -a v0.2.0 -m "What changed"
+git push origin v0.2.0
+```
+
+The workflow tests, builds and signs the app, then publishes `Starlight.dmg` (first installs), `Starlight-<version>.zip` (the Sparkle update) and `appcast.xml` as a GitHub release. Installed copies check `https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml` daily and offer **Starlight → Check for Updates…**. The build number is the commit count, so every release from `main` is newer than the last.
+
+Updates are signed with an EdDSA key kept in the login keychain under the `starlight` account; its public half is `SPARKLE_PUBLIC_KEY` in `scripts/bundle.py`. Back the private key up (Sparkle's `generate_keys --account starlight -x <file>`), because installed copies only accept updates signed with it. Repository secrets:
+
+- `SPARKLE_PRIVATE_KEY` (required): the exported private key.
+- `APPLE_CERTIFICATE_P12`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` (optional): Developer ID signing and notarization. Without them, releases are ad-hoc signed and macOS asks people to approve the first install in Privacy & Security.
 
 The editor is the real [nodes-app/swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), pinned as a Git submodule. Only its `MarkdownEngine` product is linked. Remote image loading is disabled. Building may fetch the upstream package's optional dependency manifests; the installed app does not need a network connection.
 
@@ -59,7 +75,8 @@ The runner exercises local file persistence, daily-note reuse, title validation,
 - `Sources/StarlightCore`: local Markdown storage
 - `Sources/StarlightApp`: native window, MarkdownEngine integration, sidebar, tabs, settings
 - `Tests`: storage and UI-model regression checks
-- `scripts/bundle.py`: local app packaging
+- `scripts/bundle.py`: app packaging and signing
+- `scripts/appcast.py`: adds a release to the Sparkle appcast
 - `scripts/icon.swift`: Starlight icon generator
 - `assets/Fonts`: optional app typeface files (Paper Mono); without them the system monospaced font is used
 - `Vendor/swift-markdown-engine`: upstream Apache-2.0 Markdown editor

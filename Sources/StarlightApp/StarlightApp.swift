@@ -72,8 +72,10 @@ final class StarlightAppDelegate: NSObject, NSApplicationDelegate, NSWindowDeleg
     private var model: WorkspaceModel?
     private let settings = AppSettings.shared
     private var tabObserver: AnyCancellable?
+    private var updater: StarlightUpdater?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        updater = StarlightUpdater()
         do {
             let model = try WorkspaceModel(store: NoteStore(directory: WorkspaceModel.notesDirectory),
                                            restoringTabs: settings.openTabIDs)
@@ -181,6 +183,7 @@ final class StarlightAppDelegate: NSObject, NSApplicationDelegate, NSWindowDeleg
         }
         let app = menu("Starlight")
         add("About Starlight", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), "", to: app)
+        if let checkForUpdates = updater?.makeMenuItem() { app.addItem(checkForUpdates) }
         app.addItem(.separator())
         add("Settings…", #selector(showSettings(_:)), ",", to: app, target: self)
         app.addItem(.separator())

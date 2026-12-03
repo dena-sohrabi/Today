@@ -10,6 +10,12 @@ root = Path(__file__).resolve().parents[1]
 app = root / 'dist' / 'Starlight.app'
 output = root / 'dist' / 'Starlight.dmg'
 subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], check=True)
+signature = subprocess.run(['codesign', '-dvv', str(app)], capture_output=True, text=True).stderr
+if 'Authority=Developer ID Application' in signature:
+    signing_note = 'Signed with a Developer ID and notarized by Apple.\n'
+else:
+    signing_note = ('This local build is ad-hoc signed, not Apple-notarized.\n'
+                    'macOS may require approval in System Settings > Privacy & Security.\n')
 with tempfile.TemporaryDirectory(prefix='starlight-dmg-') as temp:
     temp = Path(temp)
     staging = temp / 'contents'
@@ -18,8 +24,7 @@ with tempfile.TemporaryDirectory(prefix='starlight-dmg-') as temp:
     (staging / 'Applications').symlink_to('/Applications')
     (staging / 'Read me.txt').write_text(
         'Starlight\n\nDrag Starlight.app onto Applications to install.\n'
-        'This local build is ad-hoc signed, not Apple-notarized.\n'
-        'macOS may require approval in System Settings > Privacy & Security.\n\n'
+        + signing_note + '\n'
         'Notes stay as Markdown in ~/Library/Application Support/Starlight/Notes.\n'
         'Installing the app does not replace or remove notes.\n\n'
         'Command-K: find or create a note. Command-T: today.\n'
