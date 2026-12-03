@@ -125,16 +125,46 @@ public final class NoteStore {
         lastRead[note.revisionID] = data
         return text
     }
-    public func save(_ text: String, for note: Note) throws {
+    /// Returns the text now on disk. It differs from `text` only when an outside
+    /// edit to another part of the note was merged in.
+    @discardableResult
+    public func save(_ text: String, for note: Note) throws -> String {
         try withWriterLock {
             let url = directory.appendingPathComponent(note.id)
             guard let previous = lastRead[note.revisionID] else { throw NoteStoreError.externalChange }
             let current = try Data(contentsOf: url)
-            let data = Data(text.utf8)
-            guard previous == current || data == current else { throw NoteStoreError.externalChange }
+            var data = Data(text.utf8)
+            if previous != current && data != current {
+                guard let base = String(data: previous, encoding: .utf8),
+                      let theirs = String(data: current, encoding: .utf8),
+                      let merged = Self.merge(base: base, ours: text, theirs: theirs) else {
+                    throw NoteStoreError.externalChange
+                }
+                data = Data(merged.utf8)
+            }
             if data != current { try data.write(to: url, options: .atomic) }
             lastRead[note.revisionID] = data
+            return String(decoding: data, as: UTF8.self)
         }
+    }
+    /// Combines two edits of `base` when they change separate parts of it, such
+    /// as a to-do an agent appended while the user typed above it. Edits that
+    /// overlap or meet at the same spot return nil.
+    static func merge(base: String, ours: String, theirs: String) -> String? {
+        let base = Array(base)
+        func edit(_ other: [Character]) -> (start: Int, end: Int, replacement: ArraySlice<Character>) {
+            var start = 0
+            while start < base.count, start < other.count, base[start] == other[start] { start += 1 }
+            var tail = 0
+            while tail < base.count - start, tail < other.count - start,
+                  base[base.count - 1 - tail] == other[other.count - 1 - tail] { tail += 1 }
+            return (start, base.count - tail, other[start..<(other.count - tail)])
+        }
+        var first = edit(Array(ours)), second = edit(Array(theirs))
+        if first.start > second.start { swap(&first, &second) }
+        guard first.end < second.start else { return nil }
+        return String(base[..<first.start] + first.replacement + base[first.end..<second.start]
+                      + second.replacement + base[second.end...])
     }
     // Keep this sidecar in place: unlinking it could split writers across locks.
     // Advisory locking coordinates Starlight writers, not arbitrary external apps.

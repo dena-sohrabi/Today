@@ -142,6 +142,25 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: directory.appendingPathComponent(note.id)), "Edited in another editor")
     }
 
+    func testAgentTaskMergesWithTypingElsewhere() throws {
+        let store = try NoteStore(directory: directory)
+        let note = try store.create(title: "Daily")
+        let url = directory.appendingPathComponent(note.id)
+        try store.save("Diary line\n\n# todo\n- [ ] first\n", for: note)
+        try "Diary line\n\n# todo\n- [ ] first\n- [ ] added by agent\n".write(to: url, atomically: true, encoding: .utf8)
+        let saved = try store.save("Diary line, more\n\n# todo\n- [ ] first\n", for: note)
+        let expected = "Diary line, more\n\n# todo\n- [ ] first\n- [ ] added by agent\n"
+        XCTAssertEqual(saved, expected)
+        XCTAssertEqual(try String(contentsOf: url), expected)
+        XCTAssertEqual(try store.save(expected + "typed\n", for: note), expected + "typed\n", "Merge refreshes the baseline")
+    }
+
+    func testOverlappingEditsAreNotMerged() {
+        XCTAssertNil(NoteStore.merge(base: "abc", ours: "abXc", theirs: "abYc"), "Same insertion point")
+        XCTAssertNil(NoteStore.merge(base: "abcdef", ours: "aXXdef", theirs: "abcYef"), "Touching edits")
+        XCTAssertEqual(NoteStore.merge(base: "abcdef", ours: "Xabcdef", theirs: "abcdefY"), "XabcdefY")
+    }
+
     func testUnsafeOrEmptyTitlesCannotEscapeVault() throws {
         let store = try NoteStore(directory: directory)
         for title in ["", "  ", "../escaped", "a/b", ".secret", "[[name]]", "a|b", "line\nbreak"] {

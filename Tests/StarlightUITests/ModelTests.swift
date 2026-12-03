@@ -157,5 +157,21 @@ struct ModelTests {
                      "Leaving an untouched new tab removes both the tab and its file")
         _ = named
         print("PASS: untouched new notes are removed; written or renamed ones are kept")
+
+        let dailyURL = directory.appendingPathComponent(daily.id)
+        model.acceptEdit("Morning\n", documentID: daily.id)
+        try "Morning\n- [ ] agent task\n".write(to: dailyURL, atomically: true, encoding: .utf8)
+        model.syncExternalChanges()
+        precondition(model.text == "Morning\n- [ ] agent task\n")
+        model.acceptEdit("Morning, typing\n- [ ] agent task\n", documentID: daily.id)
+        precondition(!model.hasUnsavedChanges && model.errorMessage == nil,
+                     "Typing after an agent edit was synced must not report an outside change")
+        try "Morning, typing\n- [ ] agent task\n- [ ] second task\n".write(to: dailyURL, atomically: true, encoding: .utf8)
+        model.acceptEdit("Evening, typing\n- [ ] agent task\n", documentID: daily.id)
+        precondition(model.errorMessage == nil && model.text == "Evening, typing\n- [ ] agent task\n- [ ] second task\n",
+                     "An agent edit landing before the sync tick merges with typing elsewhere")
+        let mergedDisk = try String(contentsOf: dailyURL, encoding: .utf8)
+        precondition(mergedDisk == model.text)
+        print("PASS: agent edits to the open note never block typing")
     }
 }

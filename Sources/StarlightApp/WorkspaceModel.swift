@@ -57,7 +57,8 @@ final class WorkspaceModel: ObservableObject {
 
     func flush() throws {
         guard hasUnsavedChanges, let note = currentNote else { return }
-        try store.save(text, for: note)
+        let saved = try store.save(text, for: note)
+        if saved != text { text = saved }
         hasUnsavedChanges = false
     }
 
@@ -145,9 +146,11 @@ final class WorkspaceModel: ObservableObject {
     }
 
     /// Agent edits are external file edits. Never replace an unsaved buffer.
+    /// Read through the store so the shown text becomes the save baseline;
+    /// otherwise the next keystroke would report a false outside change.
     func syncExternalChanges() {
         guard !hasUnsavedChanges, let note = currentNote else { return }
-        guard let contents = try? String(contentsOf: store.directory.appendingPathComponent(note.id), encoding: .utf8) else { return }
+        guard let contents = try? store.read(note) else { return }
         if contents != text { text = contents }
         if let updated = try? store.list(), updated != notes { notes = updated }
     }
