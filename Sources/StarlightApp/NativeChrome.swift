@@ -25,6 +25,12 @@ enum StarlightAppearance {
         configuration.link.wrapsBareURLsByCharacter = true
         configuration.theme.link = .systemPurple
         configuration.theme.incompleteLink = .systemPurple
+        // No spelling/grammar underlines and no auto-correct while writing.
+        configuration.spellChecking = SpellCheckingPolicy(
+            continuousSpellChecking: false,
+            grammarChecking: false,
+            automaticSpellingCorrection: false
+        )
         // Explicitly inert: the editor must never fetch remote image URLs.
         configuration.services.images = NoOpEmbeddedImageProvider()
         configuration.services.wikiLinks = LocalNoteLinkResolver()
