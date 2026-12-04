@@ -46,9 +46,10 @@ if existing and existing.exists() and existing.stat().st_size:
 else:
     rss = ET.Element('rss', {'version': '2.0'})
     channel = ET.SubElement(rss, 'channel')
-    ET.SubElement(channel, 'title').text = 'Today'
-    ET.SubElement(channel, 'description').text = 'Today updates'
     ET.SubElement(channel, 'language').text = 'en'
+# Set on every release, so a feed carried over from an older app name is renamed too.
+for tag, text in [('title', 'Today'), ('description', 'Today updates')]:
+    (channel.find(tag) if channel.find(tag) is not None else ET.SubElement(channel, tag)).text = text
 
 for item in channel.findall('item'):
     if item.findtext(sparkle('version')) == args.build:
