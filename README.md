@@ -66,7 +66,7 @@ Updates are signed with an EdDSA key kept in the login keychain under the `starl
 
 - `SPARKLE_PRIVATE_KEY` (required): the exported private key.
 - `APPLE_CERTIFICATE_P12`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` (optional): Developer ID signing and notarization. Without them, releases are ad-hoc signed and macOS asks people to approve the first install in Privacy & Security.
-- `HOMEBREW_TAP_TOKEN` (optional): a fine-grained token with Contents read/write on `dena-sohrabi/homebrew-tap`. After each release the workflow writes `Casks/starlight.rb` there with the new version and DMG checksum (`scripts/cask.py`). Without it, the cask is left alone.
+- `HOMEBREW_TAP_DEPLOY_KEY` (optional): private half of an SSH deploy key with write access to `dena-sohrabi/homebrew-tap` only. After each release the workflow writes `Casks/starlight.rb` there with the new version and DMG checksum (`scripts/cask.py`). Without it, the cask is left alone.
 
 The editor is the real [nodes-app/swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), pinned as a Git submodule. Only its `MarkdownEngine` product is linked. Remote image loading is disabled. Building may fetch the upstream package's optional dependency manifests; the installed app does not need a network connection.
 
