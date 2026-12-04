@@ -152,7 +152,7 @@ extension Notification.Name {
     static let todayCloseTab = Notification.Name("Today.closeTab")
     static let todayStepTab = Notification.Name("Today.stepTab")
     static let todaySidebarAction = Notification.Name("Today.sidebarAction")
-    static let todayToday = Notification.Name("Today.openToday")
+    static let todayOpenToday = Notification.Name("Today.openToday")
     static let todayFocusEditor = Notification.Name("Today.focusEditor")
 }
 
