@@ -2,6 +2,14 @@
 
 A small native Mac notebook inspired by Antinote. A translucent window, a Markdown editor, a note sidebar, and tabs. No cloud note sync, database, analytics, or AI features. Inline task discussions are optional and created only when you click +.
 
+## Install
+
+```sh
+brew install --cask dena-sohrabi/tap/starlight
+```
+
+Or download `Starlight.dmg` from the [latest release](https://github.com/dena-sohrabi/Starlight/releases/latest). Requires macOS 14 or newer. Starlight updates itself; Homebrew leaves updates to it.
+
 ## Everyday use
 
 - Opens today's daily note.
@@ -58,6 +66,7 @@ Updates are signed with an EdDSA key kept in the login keychain under the `starl
 
 - `SPARKLE_PRIVATE_KEY` (required): the exported private key.
 - `APPLE_CERTIFICATE_P12`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` (optional): Developer ID signing and notarization. Without them, releases are ad-hoc signed and macOS asks people to approve the first install in Privacy & Security.
+- `HOMEBREW_TAP_TOKEN` (optional): a fine-grained token with Contents read/write on `dena-sohrabi/homebrew-tap`. After each release the workflow writes `Casks/starlight.rb` there with the new version and DMG checksum (`scripts/cask.py`). Without it, the cask is left alone.
 
 The editor is the real [nodes-app/swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), pinned as a Git submodule. Only its `MarkdownEngine` product is linked. Remote image loading is disabled. Building may fetch the upstream package's optional dependency manifests; the installed app does not need a network connection.
 

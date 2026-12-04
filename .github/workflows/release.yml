@@ -12,6 +12,9 @@
 #   APPLE_CERTIFICATE_PASSWORD   password for that .p12
 #   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID
 #                                notarization (app-specific password)
+#   HOMEBREW_TAP_TOKEN           optional, fine-grained token with Contents
+#                                read/write on <owner>/homebrew-tap; updates
+#                                Casks/starlight.rb there after each release
 # Without the Apple secrets the release is ad-hoc signed and not notarized.
 name: Release
 
@@ -161,6 +164,26 @@ jobs:
           [ -s "$notes" ] || echo "Starlight $STARLIGHT_VERSION" > "$notes"
           gh release create "$TAG" --verify-tag --title "Starlight $STARLIGHT_VERSION" --notes-file "$notes" \
             dist/Starlight.dmg dist/Starlight.dmg.sha256 "dist/Starlight-$STARLIGHT_VERSION.zip" dist/appcast.xml
+
+      - name: Update Homebrew cask
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::warning::No HOMEBREW_TAP_TOKEN secret; the Homebrew cask was not updated."
+            exit 0
+          fi
+          tap="$RUNNER_TEMP/homebrew-tap"
+          git clone "https://x-access-token:$HOMEBREW_TAP_TOKEN@github.com/${REPO%%/*}/homebrew-tap.git" "$tap"
+          mkdir -p "$tap/Casks"
+          python3 scripts/cask.py --version "$STARLIGHT_VERSION" --repo "$REPO" \
+            --sha256 "$(shasum -a 256 dist/Starlight.dmg | cut -d ' ' -f 1)" > "$tap/Casks/starlight.rb"
+          cd "$tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/starlight.rb
+          git diff --cached --quiet || { git commit -m "starlight $STARLIGHT_VERSION" && git push; }
 
       - name: Clean up keychain
         if: always()
