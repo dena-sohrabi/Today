@@ -27,7 +27,8 @@ with tempfile.TemporaryDirectory(prefix='starlight-dmg-') as temp:
         + signing_note + '\n'
         'Notes stay as Markdown in ~/Library/Application Support/Starlight/Notes.\n'
         'Installing the app does not replace or remove notes.\n\n'
-        'Command-K: find or create a note. Command-T: today.\n'
+        'Click a note in the sidebar to open it; Option-click opens it in a new tab.\n'
+        'Command-N: new note. Command-T: new tab. Command-comma: settings.\n'
         'Type /time then Space or Return to insert the current local time.\n', encoding='utf-8')
     subprocess.run(['hdiutil', 'create', '-volname', 'Starlight', '-srcfolder', str(staging),
                     '-format', 'UDZO', '-ov', str(output)], check=True)
