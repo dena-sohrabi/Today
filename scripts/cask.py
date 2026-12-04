@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Print Starlight's Homebrew cask for one release.
+"""Print Today's Homebrew cask for one release.
 
-The release workflow writes this to Casks/starlight.rb in the
+The release workflow writes this to Casks/today-notes.rb in the
 <owner>/homebrew-tap repository, so people can install with
-    brew install --cask <owner>/tap/starlight
+    brew install --cask <owner>/tap/today-notes
 """
 import argparse
 import re
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--version', required=True, help='release version, like 0.2.0')
-parser.add_argument('--sha256', required=True, help='SHA-256 of Starlight.dmg')
+parser.add_argument('--sha256', required=True, help='SHA-256 of Today.dmg')
 parser.add_argument('--repo', required=True, help='GitHub owner/name of the app repository')
 args = parser.parse_args()
 
@@ -22,12 +22,12 @@ if not re.fullmatch(r'[\w.-]+/[\w.-]+', args.repo):
     parser.error('repo must look like owner/name')
 
 # Notes live in ~/Library/Application Support/Starlight; zap never touches them.
-print(f'''cask "starlight" do
+print(f'''cask "today-notes" do
   version "{args.version}"
   sha256 "{args.sha256}"
 
-  url "https://github.com/{args.repo}/releases/download/v#{{version}}/Starlight.dmg"
-  name "Starlight"
+  url "https://github.com/{args.repo}/releases/download/v#{{version}}/Today.dmg"
+  name "Today"
   desc "Native Markdown notebook with daily notes and tabs"
   homepage "https://github.com/{args.repo}"
 
@@ -39,7 +39,7 @@ print(f'''cask "starlight" do
   auto_updates true
   depends_on macos: ">= :sonoma"
 
-  app "Starlight.app"
+  app "Today Notes.app"
 
   zap trash: [
     "~/Library/Caches/app.starlight.notes",

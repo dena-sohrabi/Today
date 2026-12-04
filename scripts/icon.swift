@@ -1,97 +1,54 @@
 import AppKit
 import Foundation
 
-// Generate Starlight's vector app icon (a cut-glass star on a whitish dawn sky) at every macOS icon size.
-let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+// Build Today's app icon set from a source image at every macOS icon size.
+// The artwork's visible tile (its non-transparent bounds) is fitted into the
+// 824/1024 box macOS icons use, so it sits at the same size as other Dock icons.
+//
+//   swift scripts/icon.swift assets/Today-icon-source.png assets/Today.iconset
+//   iconutil -c icns assets/Today.iconset -o assets/Today.icns
+let arguments = CommandLine.arguments
+guard arguments.count == 3,
+      let image = NSImage(contentsOf: URL(fileURLWithPath: arguments[1])),
+      let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+    FileHandle.standardError.write("usage: swift scripts/icon.swift <source.png> <output.iconset>\n".data(using: .utf8)!)
+    exit(1)
+}
+let output = URL(fileURLWithPath: arguments[2], isDirectory: true)
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+
+// Find the tile: the bounding box of pixels that are not (nearly) transparent.
+let width = source.width, height = source.height
+var pixels = [UInt8](repeating: 0, count: width * height * 4)
+pixels.withUnsafeMutableBytes { buffer in
+    let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                            bytesPerRow: width * 4, space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+}
+var minX = width, minY = height, maxX = -1, maxY = -1
+for y in 0..<height {
+    for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 8 {
+        minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+    }
+}
+guard maxX >= minX, let tile = source.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)) else {
+    FileHandle.standardError.write("source image is fully transparent\n".data(using: .utf8)!)
+    exit(1)
+}
+if max(tile.width, tile.height) < 824 {
+    print("note: the tile is \(tile.width)x\(tile.height) px; sizes above that are upscaled and may look soft. A 1024 px source is sharpest.")
+}
+
 func drawIcon(size: Int, to url: URL) throws {
-    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    let scale = CGFloat(size) / 1024
-    let transform = AffineTransform(scale: scale)
-    (transform as NSAffineTransform).concat()
-    let tileRect = NSRect(x: 70, y: 70, width: 884, height: 884)
-    let tile = NSBezierPath(roundedRect: tileRect, xRadius: 204, yRadius: 204)
-    func hex(_ value: Int, _ alpha: CGFloat = 1) -> NSColor {
-        NSColor(deviceRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
-                blue: CGFloat(value & 0xFF) / 255, alpha: alpha)
-    }
-    // A whitish dawn: the faintest periwinkle overhead warming to peach below.
-    NSGradient(colors: [hex(0xFFE3D3), hex(0xFFF3EC), hex(0xFBF7FF), hex(0xE6E9FF)],
-               atLocations: [0, 0.38, 0.66, 1], colorSpace: .deviceRGB)!.draw(in: tile, angle: 90)
-    NSGraphicsContext.saveGraphicsState()
-    tile.addClip()
-    let center = NSPoint(x: 512, y: 512)
-    func radial(_ colors: [NSColor], _ stops: [CGFloat], radius: CGFloat) {
-        var locations = stops
-        NSGradient(colors: colors, atLocations: &locations, colorSpace: .deviceRGB)!
-            .draw(fromCenter: center, radius: 0, toCenter: center, radius: radius, options: [])
-    }
-    func polar(_ degrees: CGFloat, _ radius: CGFloat) -> NSPoint {
-        NSPoint(x: center.x + cos(degrees * .pi / 180) * radius, y: center.y + sin(degrees * .pi / 180) * radius)
-    }
-    // The star's own light on the morning air.
-    radial([hex(0xFFFFFF, 0.95), hex(0xC9CFFF, 0.38), hex(0xC9CFFF, 0)], [0, 0.45, 1], radius: 400)
-    // (direction, length, lit tint, shaded tint): faint iridescence, as light splits in glass.
-    let arms: [(CGFloat, CGFloat, Int, Int)] = [
-        (90, 340, 0xDDF0FF, 0x5C8FF0), (45, 196, 0xFFEAF8, 0xB98BE8), (0, 316, 0xFFE4F2, 0x8E7BEA), (-45, 196, 0xDDFBF5, 0x5FB6D8),
-        (-90, 340, 0xD3F2FF, 0x4E86D6), (-135, 196, 0xFFF2D6, 0x7FA6EC), (180, 316, 0xFFEFCC, 0x6FA0F2), (135, 196, 0xEDE6FF, 0x86B4F6),
-    ]
-    let waist: CGFloat = 80
-    let outline = NSBezierPath()
-    for (index, arm) in arms.enumerated() {
-        let before = polar(arm.0 + 22.5, waist), after = polar(arm.0 - 22.5, waist)
-        if index == 0 { outline.move(to: before) } else { outline.line(to: before) }
-        outline.line(to: polar(arm.0, arm.1)); outline.line(to: after)
-    }
-    outline.close()
-    // A soft coloured shadow lifts the glass off the pale ground.
-    NSGraphicsContext.saveGraphicsState()
-    let lift = NSShadow()
-    lift.shadowColor = hex(0x6E7BE0, 0.55)
-    lift.shadowBlurRadius = 46 * scale
-    lift.shadowOffset = NSSize(width: 0, height: -14 * scale)
-    lift.set()
-    hex(0xBFC8FF).setFill()
-    outline.fill()
-    NSGraphicsContext.restoreGraphicsState()
-    for arm in arms {
-        let tip = polar(arm.0, arm.1)
-        // Light comes from the upper left, so the facet turned toward it is the bright one.
-        for side in [CGFloat(1), -1] {
-            let facet = NSBezierPath()
-            facet.move(to: center); facet.line(to: polar(arm.0 + side * 22.5, waist)); facet.line(to: tip); facet.close()
-            let lit = cos((arm.0 + side * 60 - 135) * .pi / 180) > 0
-            NSGraphicsContext.saveGraphicsState()
-            facet.addClip()
-            NSGradient(colors: lit ? [NSColor.white, hex(arm.2), hex(arm.2)] : [hex(arm.2), hex(arm.3), hex(arm.3)])!
-                .draw(from: center, to: tip, options: [.drawsAfterEndingLocation])
-            NSGraphicsContext.restoreGraphicsState()
-        }
-        let ridge = NSBezierPath()
-        ridge.move(to: center); ridge.line(to: tip)
-        ridge.lineWidth = 3
-        NSColor.white.withAlphaComponent(0.9).setStroke()
-        ridge.stroke()
-        let seam = NSBezierPath()
-        seam.move(to: center); seam.line(to: polar(arm.0 + 22.5, waist))
-        seam.lineWidth = 2
-        NSColor.white.withAlphaComponent(0.55).setStroke()
-        seam.stroke()
-    }
-    outline.lineWidth = 3
-    outline.lineJoinStyle = .miter
-    NSColor.white.withAlphaComponent(0.95).setStroke()
-    outline.stroke()
-    // The heart of the jewel burns white.
-    radial([NSColor.white, NSColor.white.withAlphaComponent(0.85), NSColor.white.withAlphaComponent(0)], [0, 0.3, 1], radius: 96)
-    NSGraphicsContext.restoreGraphicsState()
-    hex(0xFFFFFF, 0.7).setStroke()
-    tile.lineWidth = 5
-    tile.stroke()
-    NSGraphicsContext.restoreGraphicsState()
-    try rep.representation(using: .png, properties: [:])!.write(to: url)
+    let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.interpolationQuality = .high
+    let scale = CGFloat(size) * 824 / 1024 / CGFloat(max(tile.width, tile.height))
+    let drawn = CGSize(width: CGFloat(tile.width) * scale, height: CGFloat(tile.height) * scale)
+    context.draw(tile, in: CGRect(x: (CGFloat(size) - drawn.width) / 2, y: (CGFloat(size) - drawn.height) / 2,
+                                  width: drawn.width, height: drawn.height))
+    try NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!.write(to: url)
 }
 for size in [16, 32, 128, 256, 512] {
     try drawIcon(size: size, to: output.appendingPathComponent("icon_\(size)x\(size).png"))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add one release to Starlight's Sparkle appcast.
+"""Add one release to Today's Sparkle appcast.
 
 Reads the previous appcast (if any), drops any item with the same build number,
 puts the new release first and writes the result. The EdDSA signature comes
@@ -46,8 +46,8 @@ if existing and existing.exists() and existing.stat().st_size:
 else:
     rss = ET.Element('rss', {'version': '2.0'})
     channel = ET.SubElement(rss, 'channel')
-    ET.SubElement(channel, 'title').text = 'Starlight'
-    ET.SubElement(channel, 'description').text = 'Starlight updates'
+    ET.SubElement(channel, 'title').text = 'Today'
+    ET.SubElement(channel, 'description').text = 'Today updates'
     ET.SubElement(channel, 'language').text = 'en'
 
 for item in channel.findall('item'):
@@ -55,7 +55,7 @@ for item in channel.findall('item'):
         channel.remove(item)
 
 item = ET.Element('item')
-ET.SubElement(item, 'title').text = f'Starlight {args.version}'
+ET.SubElement(item, 'title').text = f'Today {args.version}'
 ET.SubElement(item, 'pubDate').text = format_datetime(datetime.now(timezone.utc))
 ET.SubElement(item, sparkle('version')).text = args.build
 ET.SubElement(item, sparkle('shortVersionString')).text = args.version
@@ -79,4 +79,4 @@ first_item = next((i for i, child in enumerate(channel) if child.tag == 'item'),
 channel.insert(first_item, item)
 ET.indent(rss)
 ET.ElementTree(rss).write(args.output, encoding='utf-8', xml_declaration=True)
-print(f'{args.output}: Starlight {args.version} ({args.build}), {len(channel.findall("item"))} release(s)')
+print(f'{args.output}: Today {args.version} ({args.build}), {len(channel.findall("item"))} release(s)')

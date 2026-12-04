@@ -1,7 +1,7 @@
-# Publishes a Starlight release when a version tag is pushed:
+# Publishes a Today release when a version tag is pushed:
 #   git tag -a v0.2.0 -m "What changed, shown in the update dialog" && git push origin v0.2.0
 #
-# The release gets Starlight.dmg (first installs), Starlight-<version>.zip (the
+# The release gets Today.dmg (first installs), Today-<version>.zip (the
 # Sparkle update) and appcast.xml. Installed apps read
 #   https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml
 #
@@ -14,7 +14,7 @@
 #                                notarization (app-specific password)
 #   HOMEBREW_TAP_DEPLOY_KEY      optional, private half of a write deploy key
 #                                on <owner>/homebrew-tap; updates
-#                                Casks/starlight.rb there after each release
+#                                Casks/today-notes.rb there after each release
 # Without the Apple secrets the release is ad-hoc signed and not notarized.
 name: Release
 
@@ -57,9 +57,9 @@ jobs:
             echo "::error::Tag must look like v1.2.3, got $TAG"; exit 1
           fi
           {
-            echo "STARLIGHT_VERSION=$version"
-            echo "STARLIGHT_BUILD=$(git rev-list --count HEAD)"
-            echo "STARLIGHT_FEED_URL=https://github.com/$REPO/releases/latest/download/appcast.xml"
+            echo "TODAY_VERSION=$version"
+            echo "TODAY_BUILD=$(git rev-list --count HEAD)"
+            echo "TODAY_FEED_URL=https://github.com/$REPO/releases/latest/download/appcast.xml"
           } >> "$GITHUB_ENV"
 
       - name: Test
@@ -86,41 +86,41 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           identity="$(security find-identity -v -p codesigning "$keychain" | sed -nE 's/.*"(Developer ID Application: .*)"/\1/p' | head -1)"
           if [ -z "$identity" ]; then echo "::error::No Developer ID Application identity in the certificate"; exit 1; fi
-          echo "STARLIGHT_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "TODAY_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Build app
         run: python3 scripts/bundle.py
 
       - name: Notarize app
-        if: env.STARLIGHT_SIGN_IDENTITY != ''
+        if: env.TODAY_SIGN_IDENTITY != ''
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          ditto -c -k --keepParent dist/Starlight.app "$RUNNER_TEMP/notarize.zip"
+          ditto -c -k --keepParent "dist/Today Notes.app" "$RUNNER_TEMP/notarize.zip"
           xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --wait \
             --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
-          xcrun stapler staple dist/Starlight.app
+          xcrun stapler staple "dist/Today Notes.app"
 
       - name: Package update and DMG
         run: |
-          ditto -c -k --keepParent dist/Starlight.app "dist/Starlight-$STARLIGHT_VERSION.zip"
+          ditto -c -k --keepParent "dist/Today Notes.app" "dist/Today-$TODAY_VERSION.zip"
           python3 scripts/dmg.py
 
       - name: Sign and notarize DMG
-        if: env.STARLIGHT_SIGN_IDENTITY != ''
+        if: env.TODAY_SIGN_IDENTITY != ''
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          codesign --force --timestamp --sign "$STARLIGHT_SIGN_IDENTITY" dist/Starlight.dmg
-          xcrun notarytool submit dist/Starlight.dmg --wait \
+          codesign --force --timestamp --sign "$TODAY_SIGN_IDENTITY" dist/Today.dmg
+          xcrun notarytool submit dist/Today.dmg --wait \
             --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
-          xcrun stapler staple dist/Starlight.dmg
+          xcrun stapler staple dist/Today.dmg
           # Signing and stapling changed the DMG; refresh its checksum.
-          (cd dist && shasum -a 256 Starlight.dmg > Starlight.dmg.sha256)
+          (cd dist && shasum -a 256 Today.dmg > Today.dmg.sha256)
 
       - name: Sparkle tools
         run: |
@@ -138,7 +138,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if [ -z "$SPARKLE_PRIVATE_KEY" ]; then echo "::error::SPARKLE_PRIVATE_KEY secret is missing"; exit 1; fi
-          zip="dist/Starlight-$STARLIGHT_VERSION.zip"
+          zip="dist/Today-$TODAY_VERSION.zip"
           signature="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file - "$zip")"
           # Carry earlier releases forward; the first release has no appcast yet.
           gh release download --repo "$REPO" --pattern appcast.xml --output "$RUNNER_TEMP/previous.xml" \
@@ -147,8 +147,8 @@ jobs:
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
           git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$TAG" > "$RUNNER_TEMP/notes.md"
           python3 scripts/appcast.py \
-            --version "$STARLIGHT_VERSION" --build "$STARLIGHT_BUILD" \
-            --url "https://github.com/$REPO/releases/download/$TAG/Starlight-$STARLIGHT_VERSION.zip" \
+            --version "$TODAY_VERSION" --build "$TODAY_BUILD" \
+            --url "https://github.com/$REPO/releases/download/$TAG/Today-$TODAY_VERSION.zip" \
             --signature "$signature" \
             --release-page "https://github.com/$REPO/releases/tag/$TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" \
@@ -161,9 +161,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           notes="$RUNNER_TEMP/notes.md"
-          [ -s "$notes" ] || echo "Starlight $STARLIGHT_VERSION" > "$notes"
-          gh release create "$TAG" --verify-tag --title "Starlight $STARLIGHT_VERSION" --notes-file "$notes" \
-            dist/Starlight.dmg dist/Starlight.dmg.sha256 "dist/Starlight-$STARLIGHT_VERSION.zip" dist/appcast.xml
+          [ -s "$notes" ] || echo "Today $TODAY_VERSION" > "$notes"
+          gh release create "$TAG" --verify-tag --title "Today $TODAY_VERSION" --notes-file "$notes" \
+            dist/Today.dmg dist/Today.dmg.sha256 "dist/Today-$TODAY_VERSION.zip" dist/appcast.xml
 
       - name: Update Homebrew cask
         env:
@@ -180,13 +180,13 @@ jobs:
           tap="$RUNNER_TEMP/homebrew-tap"
           git clone "git@github.com:${REPO%%/*}/homebrew-tap.git" "$tap"
           mkdir -p "$tap/Casks"
-          python3 scripts/cask.py --version "$STARLIGHT_VERSION" --repo "$REPO" \
-            --sha256 "$(shasum -a 256 dist/Starlight.dmg | cut -d ' ' -f 1)" > "$tap/Casks/starlight.rb"
+          python3 scripts/cask.py --version "$TODAY_VERSION" --repo "$REPO" \
+            --sha256 "$(shasum -a 256 dist/Today.dmg | cut -d ' ' -f 1)" > "$tap/Casks/today-notes.rb"
           cd "$tap"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/starlight.rb
-          git diff --cached --quiet || { git commit -m "starlight $STARLIGHT_VERSION" && git push; }
+          git add Casks/today-notes.rb
+          git diff --cached --quiet || { git commit -m "today-notes $TODAY_VERSION" && git push; }
 
       - name: Clean up keychain
         if: always()

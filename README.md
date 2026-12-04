@@ -1,14 +1,16 @@
-# Starlight
+# Today
 
-A small native Mac notebook inspired by Antinote. A translucent window, a Markdown editor, a note sidebar, and tabs. No cloud note sync, database, analytics, or AI features. Inline task discussions are optional and created only when you click +.
+Formerly Starlight. A small native Mac notebook inspired by Antinote. A translucent window, a Markdown editor, a note sidebar, and tabs. No cloud note sync, database, analytics, or AI features. Inline task discussions are optional and created only when you click +.
 
 ## Install
 
 ```sh
-brew install --cask dena-sohrabi/tap/starlight
+brew install --cask dena-sohrabi/tap/today-notes
 ```
 
-Or download `Starlight.dmg` from the [latest release](https://github.com/dena-sohrabi/Starlight/releases/latest). Requires macOS 14 or newer. Starlight updates itself; Homebrew leaves updates to it.
+Or download `Today.dmg` from the [latest release](https://github.com/dena-sohrabi/Today/releases/latest). It installs as `Today Notes.app`, so it doesn't collide with other apps named Today. Requires macOS 14 or newer. Today updates itself; Homebrew leaves updates to it.
+
+Coming from Starlight? Update as usual (**Starlight → Check for Updates…**). Your notes, settings and window layout carry over. Homebrew users get moved from the `starlight` cask to `today-notes` on the next `brew update`.
 
 ## Everyday use
 
@@ -26,7 +28,7 @@ Or download `Starlight.dmg` from the [latest release](https://github.com/dena-so
 
 ## Your files
 
-Default location (outside iCloud's Desktop and Documents folders). Agents read and update tasks through the local bridge `scripts/starlight_tasks.py`, which shares the `.starlight.lock` file with the app.
+Default location (outside iCloud's Desktop and Documents folders). The folder and lock file keep their names from when the app was called Starlight. Agents read and update tasks through the local bridge `scripts/today_tasks.py`, which shares the `.starlight.lock` file with the app.
 
 ```text
 ~/Library/Application Support/Starlight/Notes/
@@ -35,9 +37,9 @@ Default location (outside iCloud's Desktop and Documents folders). Agents read a
 └── A note.md
 ```
 
-No hidden document database. Named notes live at the folder root and daily notes in `Daily/`. The local folder can be backed up normally with Time Machine. Notes are not encrypted. Starlight does not sync notes to the cloud; clicking a task's + explicitly creates a discussion in Inline, sending the task title and, for linked tasks, forwarding the original Inline message into the new thread.
+No hidden document database. Named notes live at the folder root and daily notes in `Daily/`. The local folder can be backed up normally with Time Machine. Notes are not encrypted. Today does not sync notes to the cloud; clicking a task's + explicitly creates a discussion in Inline, sending the task title and, for linked tasks, forwarding the original Inline message into the new thread.
 
-For development or testing, `STARLIGHT_NOTES_DIR=/some/local/folder` selects an isolated folder. Existing Markdown files are indexed. If an open file changes outside Starlight, conflicting saves are rejected instead of silently erasing the external edit. Copy the editor text before reopening a conflicting note.
+For development or testing, `TODAY_NOTES_DIR=/some/local/folder` selects an isolated folder. Existing Markdown files are indexed. If an open file changes outside Today, conflicting saves are rejected instead of silently erasing the external edit. Copy the editor text before reopening a conflicting note.
 
 ## Build
 
@@ -46,10 +48,10 @@ Requires macOS 14 or newer and Xcode/Swift command-line tools. Built and tested 
 ```sh
 git submodule update --init --recursive
 python3 scripts/bundle.py
-open dist/Starlight.app
+open "dist/Today Notes.app"
 ```
 
-`bundle.py` creates an ad-hoc signed development app with [Sparkle](https://sparkle-project.org) embedded. It does not install it or claim Apple notarization. Copy `dist/Starlight.app` to your Applications folder if desired. Local builds have no update feed, so they never check for updates.
+`bundle.py` creates an ad-hoc signed development app with [Sparkle](https://sparkle-project.org) embedded. It does not install it or claim Apple notarization. Copy `dist/Today Notes.app` to your Applications folder if desired. Local builds have no update feed, so they never check for updates.
 
 ## Releasing updates
 
@@ -60,13 +62,13 @@ git tag -a v0.2.0 -m "What changed"
 git push origin v0.2.0
 ```
 
-The workflow tests, builds and signs the app, then publishes `Starlight.dmg` (first installs), `Starlight-<version>.zip` (the Sparkle update) and `appcast.xml` as a GitHub release. Installed copies check `https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml` daily and offer **Starlight → Check for Updates…**. The build number is the commit count, so every release from `main` is newer than the last.
+The workflow tests, builds and signs the app, then publishes `Today.dmg` (first installs), `Today-<version>.zip` (the Sparkle update) and `appcast.xml` as a GitHub release. Installed copies check `https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml` daily and offer **Today → Check for Updates…**. The build number is the commit count, so every release from `main` is newer than the last.
 
 Updates are signed with an EdDSA key kept in the login keychain under the `starlight` account; its public half is `SPARKLE_PUBLIC_KEY` in `scripts/bundle.py`. Back the private key up (Sparkle's `generate_keys --account starlight -x <file>`), because installed copies only accept updates signed with it. Repository secrets:
 
 - `SPARKLE_PRIVATE_KEY` (required): the exported private key.
 - `APPLE_CERTIFICATE_P12`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` (optional): Developer ID signing and notarization. Without them, releases are ad-hoc signed and macOS asks people to approve the first install in Privacy & Security.
-- `HOMEBREW_TAP_DEPLOY_KEY` (optional): private half of an SSH deploy key with write access to `dena-sohrabi/homebrew-tap` only. After each release the workflow writes `Casks/starlight.rb` there with the new version and DMG checksum (`scripts/cask.py`). Without it, the cask is left alone.
+- `HOMEBREW_TAP_DEPLOY_KEY` (optional): private half of an SSH deploy key with write access to `dena-sohrabi/homebrew-tap` only. After each release the workflow writes `Casks/today-notes.rb` there with the new version and DMG checksum (`scripts/cask.py`). Without it, the cask is left alone.
 
 The editor is the real [nodes-app/swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine), pinned as a Git submodule. Only its `MarkdownEngine` product is linked. Remote image loading is disabled. Building may fetch the upstream package's optional dependency manifests; the installed app does not need a network connection.
 
@@ -81,12 +83,12 @@ The runner exercises local file persistence, daily-note reuse, title validation,
 
 ## Project layout
 
-- `Sources/StarlightCore`: local Markdown storage
-- `Sources/StarlightApp`: native window, MarkdownEngine integration, sidebar, tabs, settings
+- `Sources/TodayCore`: local Markdown storage
+- `Sources/TodayApp`: native window, MarkdownEngine integration, sidebar, tabs, settings
 - `Tests`: storage and UI-model regression checks
 - `scripts/bundle.py`: app packaging and signing
 - `scripts/appcast.py`: adds a release to the Sparkle appcast
-- `scripts/icon.swift`: Starlight icon generator
+- `scripts/icon.swift`: builds `assets/Today.iconset` from `assets/Today-icon-source.png` (then `iconutil -c icns assets/Today.iconset -o assets/Today.icns`)
 - `assets/Fonts`: optional app typeface files (Paper Mono); without them the system monospaced font is used
 - `Vendor/swift-markdown-engine`: upstream Apache-2.0 Markdown editor
 
